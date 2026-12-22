@@ -132,7 +132,7 @@ a{color:inherit}
 .card{position:relative;border-radius:var(--r);padding:1px;background:linear-gradient(165deg,rgba(var(--ac),.55),rgba(255,255,255,.05) 42%,rgba(255,255,255,.02) 72%,rgba(var(--ac),.22));transition:box-shadow .3s,transform .3s}
 .card-in{
   height:100%;border-radius:calc(var(--r) - 1px);padding:13px 13px 11px;display:flex;flex-direction:column;gap:10px;
-  background:linear-gradient(180deg,#0a121e,#070d17 70%);min-height:474px;
+  background:linear-gradient(180deg,#0a121e,#070d17 70%);min-height:498px;
 }
 .card.active{box-shadow:0 0 0 1px rgba(var(--ac),.45),0 0 46px -14px rgba(var(--ac),.85);transform:translateY(-2px)}
 .card.done{box-shadow:0 0 0 1px rgba(var(--ac),.3),0 0 30px -20px rgba(var(--ac),.8)}
@@ -153,7 +153,7 @@ a{color:inherit}
 .c-prog .row b{font-family:var(--f-en);font-size:10.5px;color:#cfe0f5;font-weight:600}
 .bar{height:4px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,rgba(var(--ac),.6),rgb(var(--ac)));box-shadow:0 0 12px rgba(var(--ac),.8);transition:width .45s cubic-bezier(.2,.8,.2,1)}
-.c-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;font-size:11.5px;color:var(--dim);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-inline-end:2px}
+.c-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;font-size:11.5px;color:var(--dim);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding:0 2px 6px}
 .c-body::-webkit-scrollbar{width:4px}
 .c-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:4px}
 .panel{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.022);padding:8px 9px}
@@ -203,15 +203,15 @@ a{color:inherit}
 .score .sb{width:52px;height:4px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden}
 .score .sb i{display:block;height:100%;background:rgb(var(--ac));border-radius:4px;transition:width .5s}
 .score .vl{font-family:var(--f-en);font-size:9.5px;color:var(--dim);min-width:22px;text-align:left}
-.verdict{border-radius:10px;padding:8px 9px;border:1px solid rgba(var(--ac),.35);background:rgba(var(--ac),.09);font-size:10.5px;line-height:1.6;color:#dbe8f8}
+.verdict{border-radius:10px;padding:8px 9px;border:1px solid rgba(var(--ac),.35);background:rgba(var(--ac),.09);font-size:10.5px;line-height:1.65;color:#dbe8f8;max-height:104px;overflow:hidden}
 .verdict b{color:#fff}
 
 /* log stream inside cards */
-.stream{font-size:10px;line-height:1.55;color:var(--dim2);display:flex;flex-direction:column;gap:3px;overflow:hidden}
-.stream div{display:flex;gap:5px;animation:slidein .3s ease}
+.stream{font-size:10px;line-height:1.6;color:var(--dim2);display:flex;flex-direction:column;gap:4px;overflow:hidden;max-height:74px}
+.stream div{display:flex;gap:5px;min-width:0;animation:slidein .3s ease}
 .stream .tm{font-family:var(--f-en);}
 .stream .tm{font-family:var(--f-en);color:#41536b;flex:0 0 40px}
-.stream .tx{flex:1;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stream .tx{flex:1;min-width:0;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes slidein{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
 /* ---------- outcome ---------- */
@@ -820,11 +820,18 @@ async function fetchDoc(url) {
 }
 
 function evidence(text, re) {
-  const m = re.exec(text);
-  if (!m) return '';
-  const i = m.index;
-  const s = text.slice(Math.max(0, i - 55), Math.min(text.length, i + 85)).replace(/\s+/g, ' ').trim();
-  return s.length > 130 ? s.slice(0, 130) + '…' : s;
+  const clean = text.replace(/\*+/g, ' ').replace(/[#_]{1,}/g, ' ');
+  const g = new RegExp(re.source, 'gi');
+  let m, best = '', bestScore = 0;
+  while ((m = g.exec(clean))) {
+    const s = clean.slice(Math.max(0, m.index - 60), Math.min(clean.length, m.index + 95)).replace(/\s+/g, ' ').trim();
+    const score = (s.match(/[\u0600-\u06FFa-zA-Z]/g) || []).length;
+    if (score > 55) return s.length > 145 ? s.slice(0, 145) + '…' : s;
+    if (score > bestScore) { best = s; bestScore = score; }
+    if (m.index === g.lastIndex) g.lastIndex++;
+    if (g.lastIndex > 200000) break;
+  }
+  return best ? (best.length > 145 ? best.slice(0, 145) + '…' : best) : '';
 }
 
 function analyzeDoc(text) {
@@ -971,13 +978,13 @@ function renderAnalysis(id, an) {
   const card = $('#card-' + id); if (!card) return;
   const body = card.querySelector('[data-r="body"]');
   const dims = an.dims || [];
-  const top = dims.slice(0, 5);
+  const top = dims.slice(0, 4);
   const rows = top.map(d =>
     '<div class="cov-row"><span class="lbl">' + esc(d.ar) + '</span>' +
     '<span class="cov-dots">' + d.covs.map(v => '<i class="' + (v >= 0.5 ? 'on' : '') + '"></i>').join('') + '</span>' +
     '<span class="mine">' + pct(d.mine) + '%</span></div>').join('');
 
-  const bars = dims.slice(0, 5).map(d =>
+  const bars = dims.slice(0, 4).map(d =>
     '<div class="score"><span class="nm">' + esc(d.ar) + '</span>' + scoreBar(d.priority) +
     '<span class="vl">' + d.priority + '</span></div>').join('');
 
